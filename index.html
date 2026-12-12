@@ -7,6 +7,32 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="247訓練紀錄" />
   <meta name="theme-color" content="#f5f5f7" />
+  <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="" />
+  <link id="favicon-link" rel="icon" type="image/png" href="" />
+  <script>
+    (function setGymAppIcon() {
+      try {
+        var c = document.createElement('canvas');
+        c.width = 180;
+        c.height = 180;
+        var ctx = c.getContext('2d');
+        var grad = ctx.createLinearGradient(0, 0, 180, 180);
+        grad.addColorStop(0, '#1c1c1e');
+        grad.addColorStop(1, '#2c3e50');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 180, 180);
+        ctx.font = '112px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🏋️', 90, 96);
+        var url = c.toDataURL('image/png');
+        var appleLink = document.getElementById('apple-touch-icon-link');
+        var favLink = document.getElementById('favicon-link');
+        if (appleLink) appleLink.href = url;
+        if (favLink) favLink.href = url;
+      } catch (e) {}
+    })();
+  </script>
   <title>24/7 個人訓練紀錄系統</title>
   <style>
     :root {
@@ -38,6 +64,62 @@
     }
     .page { display: none; }
     .page.active { display: block; }
+
+    .today-fixed-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--sub);
+      margin-bottom: 6px;
+      padding: 4px 2px;
+      border-bottom: 1px solid #e5e5ea;
+    }
+    .today-fixed-bar b { color: var(--text); }
+    .date-picker-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: var(--card);
+      border: 1px solid #d1d1d6;
+      border-radius: 10px;
+      padding: 6px 8px;
+      margin-bottom: 10px;
+    }
+    .date-step-btn {
+      border: 1px solid #d1d1d6;
+      background: #f5f5f7;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 7px;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+    .date-step-btn:active { background: #e5e5ea; }
+    .date-cal-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+      background: #eef5ff;
+      border: 1px solid #c7dfff;
+      border-radius: 8px;
+      padding: 4px 10px;
+      cursor: pointer;
+      position: relative;
+    }
+    .date-cal-trigger input[type="date"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
 
     .top-bar {
       display: flex;
@@ -603,9 +685,18 @@
 
   <!-- ==================== 2. 每日訓練課表頁（星期一至日 / 居家拉筋模式） ==================== -->
   <div id="page-workout" class="page">
-    <div class="top-bar">
-      <div class="page-title" id="wo-date-title">13-12-2026 星期日</div>
+    <div class="today-fixed-bar">
+      <span>今天：<b id="wo-fixed-today">13-12-2026 星期日</b></span>
       <button class="nav-pill" onclick="goPage('home')">〔返回首頁〕</button>
+    </div>
+
+    <div class="date-picker-bar">
+      <button class="date-step-btn" onclick="stepSelectedDate(-1)">‹ 前一日</button>
+      <label class="date-cal-trigger" title="點擊開啟月曆選擇日期">
+        <span id="wo-date-title">📅 13-12-2026 星期日</span>
+        <input type="date" id="wo-native-date" onchange="onNativeDateChange(this.value)" />
+      </label>
+      <button class="date-step-btn" onclick="jumpToTodayDate()">今天</button>
     </div>
 
     <div class="day-switcher" id="wo-day-switcher"></div>
@@ -860,12 +951,10 @@
         // 只有實際按過「當天訓練暫時完成儲存」才累計 savedCount
         branches: [
           { id: 'polam', name: '寶琳', savedCount: 0, items: makeBranchItems({ l2: { weight: 71 }, l3: { weight: 71 } }) },
-          { id: 'lck', name: '荔枝角', savedCount: 0, items: makeBranchItems({ l2: { weight: 85 }, l3: { weight: 85 } }) },
-          { id: 'kt', name: '觀塘', savedCount: 0, items: makeBranchItems() },
-          { id: 'kf', name: '葵芳', savedCount: 0, items: makeBranchItems() },
-          { id: 'mcp', name: '新都城', savedCount: 0, items: makeBranchItems() }
+          { id: 'lck', name: '荔枝角', savedCount: 0, items: makeBranchItems({ l2: { weight: 85 }, l3: { weight: 85 } }) }
         ],
         selectedBranchId: 'polam',
+        selectedDateStr: '', // DD-MM-YYYY 正在檢視／編輯的日期
         selectedDayNum: 1, // 0 = 星期日, 1..6 = 星期一..六
         workoutMode: 'normal',
         extraTodayItems: {},
@@ -887,11 +976,19 @@
         const raw = JSON.parse(localStorage.getItem(APP_STORAGE_KEY));
         if (raw && Array.isArray(raw.equipDb) && Array.isArray(raw.branches)) {
           const def = createDefaultState();
-          return {
+          const merged = {
             ...def,
             ...raw,
             weeklyTemplates: raw.weeklyTemplates || def.weeklyTemplates
           };
+          // 移除未去過的預設三間分店（觀塘、葵芳、新都城）
+          const hiddenDefaultIds = ['kt', 'kf', 'mcp'];
+          merged.branches = merged.branches.filter(b => !(hiddenDefaultIds.includes(b.id) && (b.savedCount || 0) === 0));
+          if (!merged.branches.length) merged.branches = def.branches;
+          if (!merged.branches.some(b => b.id === merged.selectedBranchId)) {
+            merged.selectedBranchId = merged.branches[0].id;
+          }
+          return merged;
         }
       } catch (e) {}
       return createDefaultState();
@@ -915,18 +1012,49 @@
       }
     }
 
-    function getTodayInfo() {
-      const now = new Date();
-      const dd = String(now.getDate()).padStart(2, '0');
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const yyyy = now.getFullYear();
-      const dow = now.getDay(); // 0 = 星期日
+    function formatDateObj(dt) {
+      const dd = String(dt.getDate()).padStart(2, '0');
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const yyyy = dt.getFullYear();
+      const dow = dt.getDay(); // 0 = 星期日
       return {
         dateStr: `${dd}-${mm}-${yyyy}`,
+        isoStr: `${yyyy}-${mm}-${dd}`,
         shortDate: `${mm}/${dd}`,
         weekdayStr: WEEKDAYS[dow],
         dayNum: dow
       };
+    }
+
+    function parseDateStr(dateStr) {
+      if (!dateStr || typeof dateStr !== 'string') return new Date();
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return new Date();
+      const dd = parseInt(parts[0], 10);
+      const mm = parseInt(parts[1], 10) - 1;
+      const yyyy = parseInt(parts[2], 10);
+      const dt = new Date(yyyy, mm, dd);
+      return isNaN(dt.getTime()) ? new Date() : dt;
+    }
+
+    function getTodayInfo() {
+      return formatDateObj(new Date());
+    }
+
+    function getSelectedDateInfo() {
+      const t = getTodayInfo();
+      const rawStr = appState.selectedDateStr || t.dateStr;
+      return formatDateObj(parseDateStr(rawStr));
+    }
+
+    // 獨立勾選 Key：按「日期 + 星期幾分頁」分開紀錄，絕不跨日或跨分頁串連
+    function getCheckBucketKey(dateStr, dayNum) {
+      return `${dateStr}_d${dayNum}`;
+    }
+
+    function getChecksFor(dateStr, dayNum) {
+      const key = getCheckBucketKey(dateStr, dayNum);
+      return appState.completedChecks[key] || {};
     }
 
     function goPage(pageKey) {
@@ -993,10 +1121,12 @@
     function enterWorkoutWithBranch(branchId) {
       const br = appState.branches.find(b => b.id === branchId);
       if (!br) return;
+      const t = getTodayInfo();
       // 點擊進入不再增加去過次數，必須按「當天訓練暫時完成儲存」才計
       appState.selectedBranchId = branchId;
       appState.workoutMode = 'normal';
-      appState.selectedDayNum = getTodayInfo().dayNum; // 星期日會保留為 0
+      appState.selectedDateStr = t.dateStr;
+      appState.selectedDayNum = t.dayNum; // 星期日會保留為 0
       saveAppState();
       goPage('workout');
     }
@@ -1038,11 +1168,21 @@
     }
 
     function renderWorkoutPage() {
-      const t = getTodayInfo();
-      const dayNum = appState.selectedDayNum !== undefined ? appState.selectedDayNum : t.dayNum;
+      const today = getTodayInfo();
+      const sel = getSelectedDateInfo();
+      const dayNum = appState.selectedDayNum !== undefined ? appState.selectedDayNum : sel.dayNum;
       const isSunday = dayNum === 0;
       const isHomeStretch = appState.workoutMode === 'home_stretch';
       const br = appState.branches.find(b => b.id === appState.selectedBranchId) || appState.branches[0];
+
+      // 頂部固定顯示現實「今天」日期與星期幾
+      document.getElementById('wo-fixed-today').textContent = `${today.dateStr} ${today.weekdayStr}`;
+
+      // 日期選擇器顯示目前正在檢視／修改的日期與真實星期幾
+      const isViewingToday = sel.dateStr === today.dateStr;
+      document.getElementById('wo-date-title').textContent = `📅 ${sel.dateStr} ${sel.weekdayStr}${isViewingToday ? '（今天）' : ''}`;
+      const nativePicker = document.getElementById('wo-native-date');
+      if (nativePicker) nativePicker.value = sel.isoStr;
 
       // 星期日紅色休息標示 + 全頁灰色鎖定
       const sunBanner = document.getElementById('sunday-rest-banner');
@@ -1057,10 +1197,7 @@
         mainWrap.classList.remove('sunday-locked-area');
       }
 
-      const dayLabel = isSunday ? '星期日' : appState.weeklyTemplates[dayNum].dayName;
-      document.getElementById('wo-date-title').textContent = `${t.dateStr} ${dayLabel}`;
-
-      // 星期日 + 星期一至六切換列
+      // 星期日 + 星期一至六課表切換列（各自獨立，互不共用勾選狀態）
       const daysOrder = [0, 1, 2, 3, 4, 5, 6];
       document.getElementById('wo-day-switcher').innerHTML = daysOrder.map(d => {
         const label = d === 0 ? '星期日' : appState.weeklyTemplates[d].dayName;
@@ -1073,25 +1210,33 @@
         ? { dayName: '星期日', theme: '休息日 — 肌肉恢復', equipIds: [], otherIds: [] }
         : (appState.weeklyTemplates[dayNum] || appState.weeklyTemplates[1]);
 
-      document.getElementById('wo-temp').textContent = appState.weather.todayTemp;
-      document.getElementById('wo-rain').textContent = appState.weather.todayRain;
+      document.getElementById('wo-temp').textContent = isViewingToday ? appState.weather.todayTemp : '—';
+      document.getElementById('wo-rain').textContent = isViewingToday ? appState.weather.todayRain : '—';
       document.getElementById('wo-branch-name').textContent = isHomeStretch ? '居家／拉筋模式' : `${br.name}分店`;
       document.getElementById('wo-theme').textContent = isHomeStretch ? '居家訓練＋拉筋伸展' : tpl.theme;
       document.getElementById('wo-manage-btn').textContent = isSunday
         ? '〔星期日固定休息日〕'
         : `〔調整${tpl.dayName}固定課表（每週固定增／減）〕`;
 
+      const saveBtn = document.getElementById('wo-save-btn');
+      if (saveBtn) {
+        saveBtn.textContent = isViewingToday
+          ? '〔當天訓練暫時完成儲存〕'
+          : `〔儲存 ${sel.dateStr} 訓練紀錄〕`;
+      }
+
       if (isSunday && !isHomeStretch) {
         document.getElementById('wo-tables-wrap').innerHTML = `
           <div class="card" style="text-align:center;padding:24px 16px;color:#3a3a3c;font-weight:700;">
-            今日為星期日固定休息日，讓肌肉充分恢復，暫停訓練紀錄。
+            ${sel.dateStr} 課表設為星期日休息日，讓肌肉充分恢復，暫停訓練紀錄。
           </div>
         `;
         return;
       }
 
-      const extra = appState.extraTodayItems[t.dateStr] || { equipIds: [], otherIds: [] };
-      const checks = appState.completedChecks[t.dateStr] || {};
+      const extraKey = getCheckBucketKey(sel.dateStr, dayNum);
+      const extra = appState.extraTodayItems[extraKey] || appState.extraTodayItems[sel.dateStr] || { equipIds: [], otherIds: [] };
+      const checks = getChecksFor(sel.dateStr, dayNum);
       let html = '';
 
       if (!isHomeStretch) {
@@ -1223,6 +1368,40 @@
       document.getElementById('wo-tables-wrap').innerHTML = html;
     }
 
+    function stepSelectedDate(deltaDays) {
+      const cur = parseDateStr(getSelectedDateInfo().dateStr);
+      cur.setDate(cur.getDate() + deltaDays);
+      const info = formatDateObj(cur);
+      appState.workoutMode = 'normal';
+      appState.selectedDateStr = info.dateStr;
+      appState.selectedDayNum = info.dayNum;
+      saveAppState();
+      renderWorkoutPage();
+    }
+
+    function jumpToTodayDate() {
+      const today = getTodayInfo();
+      appState.workoutMode = 'normal';
+      appState.selectedDateStr = today.dateStr;
+      appState.selectedDayNum = today.dayNum;
+      saveAppState();
+      renderWorkoutPage();
+    }
+
+    function onNativeDateChange(isoVal) {
+      if (!isoVal) return;
+      const parts = isoVal.split('-');
+      if (parts.length !== 3) return;
+      const dt = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      if (isNaN(dt.getTime())) return;
+      const info = formatDateObj(dt);
+      appState.workoutMode = 'normal';
+      appState.selectedDateStr = info.dateStr;
+      appState.selectedDayNum = info.dayNum;
+      saveAppState();
+      renderWorkoutPage();
+    }
+
     function switchWorkoutDay(dayNum) {
       appState.workoutMode = 'normal';
       appState.selectedDayNum = dayNum;
@@ -1231,21 +1410,24 @@
     }
 
     function toggleWorkCheck(itemId) {
-      const d = getTodayInfo().dateStr;
-      if (!appState.completedChecks[d]) appState.completedChecks[d] = {};
-      appState.completedChecks[d][itemId] = !appState.completedChecks[d][itemId];
+      const sel = getSelectedDateInfo();
+      const dayNum = appState.selectedDayNum !== undefined ? appState.selectedDayNum : sel.dayNum;
+      const bucketKey = getCheckBucketKey(sel.dateStr, dayNum);
+      if (!appState.completedChecks[bucketKey]) appState.completedChecks[bucketKey] = {};
+      appState.completedChecks[bucketKey][itemId] = !appState.completedChecks[bucketKey][itemId];
       saveAppState();
       renderWorkoutPage();
     }
 
     /* 1. Canvas 產生紅框精簡 Cap 圖 + 預覽／分享 */
     function openCapShareModal() {
-      const t = getTodayInfo();
-      const dayNum = appState.selectedDayNum || 1;
+      const t = getSelectedDateInfo();
+      const dayNum = appState.selectedDayNum !== undefined ? appState.selectedDayNum : (t.dayNum || 1);
       const tpl = appState.weeklyTemplates[dayNum] || appState.weeklyTemplates[1];
       const br = appState.branches.find(b => b.id === appState.selectedBranchId) || appState.branches[0];
-      const extra = appState.extraTodayItems[t.dateStr] || { equipIds: [], otherIds: [] };
-      const checks = appState.completedChecks[t.dateStr] || {};
+      const extraKey = getCheckBucketKey(t.dateStr, dayNum);
+      const extra = appState.extraTodayItems[extraKey] || appState.extraTodayItems[t.dateStr] || { equipIds: [], otherIds: [] };
+      const checks = getChecksFor(t.dateStr, dayNum);
 
       const eqIds = Array.from(new Set([...tpl.equipIds, ...(extra.equipIds || [])]));
       const eqItems = eqIds.map(id => getResolvedEquip(id, br.id)).filter(x => x && x.has);
@@ -1429,14 +1611,16 @@
     }
 
     function addTodayOnlyItem(kind, id) {
-      const t = getTodayInfo().dateStr;
-      if (!appState.extraTodayItems[t]) appState.extraTodayItems[t] = { equipIds: [], otherIds: [] };
-      const arr = kind === 'equip' ? appState.extraTodayItems[t].equipIds : appState.extraTodayItems[t].otherIds;
+      const sel = getSelectedDateInfo();
+      const dayNum = appState.selectedDayNum !== undefined ? appState.selectedDayNum : sel.dayNum;
+      const bucketKey = getCheckBucketKey(sel.dateStr, dayNum);
+      if (!appState.extraTodayItems[bucketKey]) appState.extraTodayItems[bucketKey] = { equipIds: [], otherIds: [] };
+      const arr = kind === 'equip' ? appState.extraTodayItems[bucketKey].equipIds : appState.extraTodayItems[bucketKey].otherIds;
       if (!arr.includes(id)) arr.push(id);
       saveAppState();
       closeModal();
       renderWorkoutPage();
-      showToast('已加入今日額外訓練（僅限今天）');
+      showToast(`已加入 ${sel.dateStr} 額外訓練`);
     }
 
     function commitCustomTodayExtra() {
@@ -1447,7 +1631,9 @@
       }
       const p1 = document.getElementById('extra-custom-p1').value.trim() || '-';
       const sets = document.getElementById('extra-custom-sets').value.trim() || '3組';
-      const t = getTodayInfo().dateStr;
+      const sel = getSelectedDateInfo();
+      const dayNum = appState.selectedDayNum !== undefined ? appState.selectedDayNum : sel.dayNum;
+      const bucketKey = getCheckBucketKey(sel.dateStr, dayNum);
       const tempId = 'tmp_' + Date.now();
 
       appState.otherDb.push({
@@ -1460,16 +1646,16 @@
         note: '',
         images: [],
         videos: [],
-        updatedAt: t,
+        updatedAt: sel.dateStr,
         isTempToday: true
       });
-      if (!appState.extraTodayItems[t]) appState.extraTodayItems[t] = { equipIds: [], otherIds: [] };
-      appState.extraTodayItems[t].otherIds.push(tempId);
+      if (!appState.extraTodayItems[bucketKey]) appState.extraTodayItems[bucketKey] = { equipIds: [], otherIds: [] };
+      appState.extraTodayItems[bucketKey].otherIds.push(tempId);
 
       saveAppState();
       closeModal();
       renderWorkoutPage();
-      showToast('已加入今日額外訓練');
+      showToast(`已加入 ${sel.dateStr} 額外訓練`);
     }
 
     function openManageDaySchedule() {
@@ -1612,26 +1798,26 @@
     }
 
     function saveWorkoutSession() {
-      const t = getTodayInfo();
-      const dayNum = appState.selectedDayNum || 1;
+      const sel = getSelectedDateInfo();
+      const dayNum = appState.selectedDayNum !== undefined ? appState.selectedDayNum : sel.dayNum;
       if (dayNum === 0 && appState.workoutMode !== 'home_stretch') return;
 
       const tpl = appState.weeklyTemplates[dayNum] || appState.weeklyTemplates[1];
       const br = appState.branches.find(b => b.id === appState.selectedBranchId) || appState.branches[0];
-      const checks = appState.completedChecks[t.dateStr] || {};
+      const checks = getChecksFor(sel.dateStr, dayNum);
       const doneCount = Object.values(checks).filter(Boolean).length;
 
       // 只有真正按過〔當天訓練暫時完成儲存〕才算去過該分店並累計次數
       if (appState.workoutMode !== 'home_stretch' && br) {
-        const alreadySavedToday = appState.records.some(r => r.date === t.dateStr && r.status === 'trained' && r.branchId === br.id);
-        if (!alreadySavedToday) {
+        const alreadySavedThatDay = appState.records.some(r => r.date === sel.dateStr && r.status === 'trained' && r.branchId === br.id);
+        if (!alreadySavedThatDay) {
           br.savedCount = (br.savedCount || 0) + 1;
         }
       }
 
-      const idx = appState.records.findIndex(r => r.date === t.dateStr);
+      const idx = appState.records.findIndex(r => r.date === sel.dateStr);
       const rec = {
-        date: t.dateStr,
+        date: sel.dateStr,
         status: 'trained',
         branchId: appState.workoutMode === 'home_stretch' ? 'home' : br.id,
         branch: appState.workoutMode === 'home_stretch' ? '居家／拉筋' : br.name,
@@ -1641,7 +1827,7 @@
       if (idx >= 0) appState.records[idx] = rec;
       else appState.records.unshift(rec);
       saveAppState();
-      showToast(`已儲存今日訓練（完成 ${doneCount} 項）`);
+      showToast(`已儲存 ${sel.dateStr} 訓練（完成 ${doneCount} 項）`);
     }
 
     /* ==================== 3. 新增分店或增加分店器械頁 ==================== */
