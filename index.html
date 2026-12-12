@@ -10,28 +10,26 @@
   <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="" />
   <link id="favicon-link" rel="icon" type="image/png" href="" />
   <script>
-    (function setGymAppIcon() {
-      try {
-        var c = document.createElement('canvas');
-        c.width = 180;
-        c.height = 180;
-        var ctx = c.getContext('2d');
-        var grad = ctx.createLinearGradient(0, 0, 180, 180);
-        grad.addColorStop(0, '#1c1c1e');
-        grad.addColorStop(1, '#2c3e50');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, 180, 180);
-        ctx.font = '112px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('🏋️', 90, 96);
-        var url = c.toDataURL('image/png');
-        var appleLink = document.getElementById('apple-touch-icon-link');
-        var favLink = document.getElementById('favicon-link');
-        if (appleLink) appleLink.href = url;
-        if (favLink) favLink.href = url;
-      } catch (e) {}
-    })();
+(function downloadAppleTouchPng() {
+  const c = document.createElement('canvas');
+  c.width = 180;
+  c.height = 180;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 180, 180);
+  grad.addColorStop(0, '#1c1c1e');
+  grad.addColorStop(1, '#2c3e50');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 180, 180);
+  ctx.font = '112px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🏋️', 90, 96);
+
+  const a = document.createElement('a');
+  a.download = '180x180_apple_touch.png';
+  a.href = c.toDataURL('image/png');
+  a.click();
+})();
   </script>
   <title>24/7 個人訓練紀錄系統</title>
   <style>
