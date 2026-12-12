@@ -3,34 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="247訓練紀錄" />
   <meta name="theme-color" content="#f5f5f7" />
-  <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="" />
-  <link id="favicon-link" rel="icon" type="image/png" href="" />
-  <script>
-(function downloadAppleTouchPng() {
-  const c = document.createElement('canvas');
-  c.width = 180;
-  c.height = 180;
-  const ctx = c.getContext('2d');
-  const grad = ctx.createLinearGradient(0, 0, 180, 180);
-  grad.addColorStop(0, '#1c1c1e');
-  grad.addColorStop(1, '#2c3e50');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 180, 180);
-  ctx.font = '112px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('🏋️', 90, 96);
-
-  const a = document.createElement('a');
-  a.download = '180x180_apple_touch.png';
-  a.href = c.toDataURL('image/png');
-  a.click();
-})();
-  </script>
+  <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="./180x180_apple_touch.png" />
+  <link id="favicon-link" rel="icon" type="image/png" href="./180x180_apple_touch.png" />
   <title>24/7 個人訓練紀錄系統</title>
   <style>
     :root {
@@ -116,6 +95,16 @@
       opacity: 0;
       width: 100%;
       height: 100%;
+      cursor: pointer;
+      z-index: 2;
+    }
+    .date-cal-trigger input[type="date"]::-webkit-calendar-picker-indicator {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
       cursor: pointer;
     }
 
@@ -700,7 +689,7 @@
     <div class="day-switcher" id="wo-day-switcher"></div>
 
     <div id="sunday-rest-banner" class="sunday-banner" style="display:none;">
-      休息日 — 肌肉恢復
+      休息日
     </div>
 
     <div id="wo-main-content">
@@ -1205,7 +1194,7 @@
       }).join('');
 
       const tpl = isSunday
-        ? { dayName: '星期日', theme: '休息日 — 肌肉恢復', equipIds: [], otherIds: [] }
+        ? { dayName: '星期日', theme: '休息日', equipIds: [], otherIds: [] }
         : (appState.weeklyTemplates[dayNum] || appState.weeklyTemplates[1]);
 
       document.getElementById('wo-temp').textContent = isViewingToday ? appState.weather.todayTemp : '—';
@@ -1226,7 +1215,7 @@
       if (isSunday && !isHomeStretch) {
         document.getElementById('wo-tables-wrap').innerHTML = `
           <div class="card" style="text-align:center;padding:24px 16px;color:#3a3a3c;font-weight:700;">
-            ${sel.dateStr} 課表設為星期日休息日，讓肌肉充分恢復，暫停訓練紀錄。
+            休息日
           </div>
         `;
         return;
